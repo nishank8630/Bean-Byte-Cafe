@@ -46,6 +46,25 @@ MENU_IMAGES = {
     "Chicken Biryani": "https://thumbs.dreamstime.com/b/vibrant-appetizing-diagonal-shot-traditional-indian-chicken-biryani-served-alongside-rich-flavorful-curry-fresh-mixed-422599560.jpg"
 }
 
+############################################################################################
+# ---------------- UI INTELLIGENCE ----------------
+EMOTIONAL_MESSAGES = [
+    "You might love this 😋",
+    "A perfect match for your taste ✨",
+    "Customers like you enjoy this 👌",
+    "Highly recommended today ⭐",
+    "Chef’s special pick for you 👨‍🍳"
+]
+
+COMBO_MAP = {
+    "Burger": "French Fries + Cold Coffee",
+    "Pizza": "Garlic Bread + Cold Drink",
+    "Pasta": "Garlic Bread",
+    "Roll": "Cold Drink",
+    "Biryani": "Raita + Soft Drink"
+}
+
+
 
 # Page Config
 st.set_page_config("Bean & Byte Café", page_icon="☕", layout="wide")
@@ -308,7 +327,7 @@ if menu == "Customer Portal":
         while st.session_state.live_running:
            live_box.info(random.choice(live_samples))
            time.sleep(2)
-
+    
     if st.button("Get Recommendations"):
         placeholder = st.empty()
 
@@ -316,20 +335,64 @@ if menu == "Customer Portal":
             with st.spinner("Brewing your perfect cup... ☕"):
                time.sleep(1.2)
                recs = get_recommendations(name, taste, price, category)
+               # 🔒 SAFETY FILTER — only allow items present in menu
+               valid_items = set(MENU_KB.keys())
+
+               recs["recommendations"] = [
+                   item for item in recs["recommendations"]
+                   if item in valid_items
+]
+
 
         placeholder.empty()
 
+        ##############################################################################
+        # #############################################
+
         st.subheader("🎯 Recommended For You")
+
+        cust_type = "🆕 New Customer" if recs.get("type") == "new" else "🔁 Returning Customer"
+        st.markdown(f"**{cust_type}**")
 
         for item in recs["recommendations"]:
             price = MENU_KB[item]["price"]
+
+            emotion = random.choice(EMOTIONAL_MESSAGES)
+
+            combo = None
+            for key in COMBO_MAP:
+                if key.lower() in item.lower():
+                    combo = COMBO_MAP[key]
+                    break
+
+            explanation = ""
+            if recs.get("type") == "new":
+                explanation = "Recommended based on your taste & price preference."
+            else:
+                explanation = "Recommended based on your past orders and similar customers."
+
             st.markdown(f"""
             <div class="card">
-                <h3>🍽 {item}</h3>
-                <p>💰 ₹{price}</p>
-                <p>🥤 Combo Suggestion: {item} + Cold Coffee @ ₹{price+40}</p>
+                 <h3>🍽 {item}</h3>
+                 <p><b>{emotion}</b></p>
+                 <p>💰 ₹{price}</p>
+                 <p>🧠 {explanation}</p>
+                 <p>🥤 Combo: {combo if combo else "Chef will suggest at counter"}</p>
             </div>
             """, unsafe_allow_html=True)
+
+
+        # st.subheader("🎯 Recommended For You")
+
+        # for item in recs["recommendations"]:
+        #     price = MENU_KB[item]["price"]
+        #     st.markdown(f"""
+        #     <div class="card">
+        #         <h3>🍽 {item}</h3>
+        #         <p>💰 ₹{price}</p>
+        #         <p>🥤 Combo Suggestion: {item} + Cold Coffee @ ₹{price+40}</p>
+        #     </div>
+        #     """, unsafe_allow_html=True)
 
 
 
@@ -392,6 +455,8 @@ elif menu == "Dashboard":
     if choice == "Low Rated Items":
        low = df.sort_values("avg_rating").head(5)
        st.dataframe(low)
+   ################################################################################ 
+    st.metric("AI Recommendation Hit Rate", evaluate_system())
 
 #-----------MENU-------------
 elif menu == "Menu":
